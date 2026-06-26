@@ -120,7 +120,30 @@
 }
 #endif
 
+#if TARGET_OS_IOS
+/// iOS 16+ only: the deprecated old delegate may drop callbacks after Allow Once.
+- (void)locationManagerDidChangeAuthorization:(CLLocationManager *)manager API_AVAILABLE(ios(14.0)) {
+  if (@available(iOS 16.0, *)) {
+    CLAuthorizationStatus status = manager.authorizationStatus;
+    if (status == kCLAuthorizationStatusNotDetermined) {
+      return;
+    }
+    if (self.confirmationHandler) {
+      PermissionConfirmation handler = self.confirmationHandler;
+      [self cleanUp];
+      handler(status);
+    }
+  }
+}
+#endif
+
 - (void) locationManager:(CLLocationManager *)manager didChangeAuthorizationStatus:(CLAuthorizationStatus)status {
+#if TARGET_OS_IOS
+  // iOS 16+ handled by `locationManagerDidChangeAuthorization:` — avoid double-resolve.
+  if (@available(iOS 16.0, *)) {
+    return;
+  }
+#endif
   if (status == kCLAuthorizationStatusNotDetermined) {
     return;
   }
